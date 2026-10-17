@@ -1,9 +1,15 @@
 name: Go Test
 on:
   push:
+  workflow_dispatch:
   schedule:
     # Daily canary so a change to Nationalbanken's feed is caught even without a push.
     - cron: '0 7 * * *'
+
+permissions:
+  contents: read
+  # Needed by the keepalive step to re-enable this workflow.
+  actions: write
 
 jobs:
   test:
@@ -17,3 +23,11 @@ jobs:
           cache: false
       - name: go test
         run: go test -v ./...
+      # GitHub disables scheduled workflows after 60 days without repository
+      # activity. Re-enabling the workflow via the API resets that timer, so
+      # the daily canary keeps running on a quiet repo.
+      - name: Keep scheduled workflow enabled
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/test.yml/enable"
